@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VOIDRUN: Neon Survival</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Top-Level Vignette, Damage Flash & Scanline Overlay -->
+    <div class="crt-vignette" aria-hidden="true"></div>
+    <div id="damage-flash" class="damage-flash" aria-hidden="true"></div>
+
+    <!-- IN-GAME HUD -->
+    <div id="hud" class="hud hidden">
+      <!-- Top Bar -->
+      <div class="hud-top">
+        <!-- Left: Vitals (HP, Shield, XP) -->
+        <div class="hud-vitals">
+          <div class="vital-row">
+            <span class="vital-label hp-label">HP</span>
+            <div class="bar-track hp-track">
+              <div id="hp-bar" class="bar-fill hp-fill" style="width: 100%"></div>
+              <span id="hp-text" class="bar-value">100 / 100</span>
+            </div>
+          </div>
+          <div class="vital-row">
+            <span class="vital-label shield-label">SHD</span>
+            <div class="bar-track shield-track">
+              <div id="shield-bar" class="bar-fill shield-fill" style="width: 100%"></div>
+              <span id="shield-text" class="bar-value">50 / 50</span>
+            </div>
+          </div>
+          <div class="vital-row xp-row">
+            <span class="vital-label xp-label">LVL <strong id="level-value">1</strong></span>
+            <div class="bar-track xp-track">
+              <div id="xp-bar" class="bar-fill xp-fill" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center: Wave, Timer, Boss Bar -->
+        <div class="hud-center">
+          <div class="wave-pill">
+            <span class="wave-tag">WAVE <strong id="wave-value">1</strong></span>
+            <span class="divider">•</span>
+            <span id="timer-value" class="timer-tag">00:00</span>
+          </div>
+          <div id="boss-hud" class="boss-hud hidden">
+            <div class="boss-header">
+              <span id="boss-name" class="boss-name">VOID ARCHITECT</span>
+              <span id="boss-hp-text" class="boss-hp-text">100%</span>
+            </div>
+            <div class="boss-track">
+              <div id="boss-hp-bar" class="boss-fill" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Score, Combo, Controls -->
+        <div class="hud-right">
+          <div class="score-panel">
+            <div class="score-row">
+              <span class="score-caption">SCORE</span>
+              <span id="score-value" class="score-num">0</span>
+            </div>
+            <div class="score-sub">
+              <span>KILLS <strong id="kills-value">0</strong></span>
+              <span>BEST <strong id="hud-best-value">0</strong></span>
+            </div>
+          </div>
+
+          <div id="combo-badge" class="combo-badge hidden">
+            <div class="combo-top">
+              <span id="combo-mult" class="combo-mult">x2</span>
+              <span class="combo-label">COMBO</span>
+            </div>
+            <div class="combo-timer-track">
+              <div id="combo-timer-bar" class="combo-timer-fill" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <div class="hud-actions">
+            <button id="btn-aim-mode" class="aim-pill" title="Toggle Aim Mode (F)">AIM: AUTO [F]</button>
+            <button id="btn-mute" class="icon-btn" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+            <button id="btn-fullscreen" class="icon-btn" title="Fullscreen" aria-label="Toggle Fullscreen">⛶</button>
+            <button id="btn-pause" class="icon-btn" title="Pause (Esc)" aria-label="Pause">⏸</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Wave / Streak Announcement Banner -->
+      <div id="banner-announce" class="banner-announce hidden">
+        <div id="banner-title" class="banner-title">WAVE 2</div>
+        <div id="banner-sub" class="banner-sub">HOSTILE DENSITY INCREASING</div>
+      </div>
+
+      <!-- Active Buffs -->
+      <div id="buffs-bar" class="buffs-bar"></div>
+
+      <!-- Tactical Minimap Radar -->
+      <div class="minimap-frame">
+        <div class="minimap-label">RADAR</div>
+        <canvas id="minimap-canvas" width="128" height="128"></canvas>
+      </div>
+
+      <!-- Bottom Ability Dock (Desktop) -->
+      <div class="hud-bottom">
+        <div class="ability-card" id="dash-card">
+          <div class="ability-key">SHIFT</div>
+          <div class="ability-info">
+            <span class="ability-name">PHASE DASH</span>
+            <div class="ability-bar-track">
+              <div id="dash-bar" class="ability-bar-fill dash-fill" style="width: 100%"></div>
+            </div>
+          </div>
+          <span id="dash-status" class="ability-status ready">READY</span>
+        </div>
+
+        <div class="ability-card emp-card" id="emp-card">
+          <div class="ability-key">Q</div>
+          <div class="ability-info">
+            <span class="ability-name">EMP PULSE</span>
+            <div class="ability-bar-track">
+              <div id="emp-bar" class="ability-bar-fill emp-fill" style="width: 100%"></div>
+            </div>
+          </div>
+          <span id="emp-status" class="ability-status ready">READY</span>
+        </div>
+
+        <div class="ability-card ult-card" id="ult-card">
+          <div class="ability-key">SPACE</div>
+          <div class="ability-info">
+            <span class="ability-name">VOID SUPERNOVA</span>
+            <div class="ability-bar-track">
+              <div id="ult-bar" class="ability-bar-fill ult-fill" style="width: 0%"></div>
+            </div>
+          </div>
+          <span id="ult-status" class="ability-status">0%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- MOBILE TOUCH CONTROLS -->
+    <div id="mobile-controls" class="mobile-controls hidden">
+      <div id="joystick-zone" class="joystick-zone">
+        <div id="joystick-base" class="joystick-base">
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
+      </div>
+      <div class="mobile-buttons">
+        <button id="mobile-emp-btn" class="mobile-action-btn mobile-emp">
+          <span>EMP</span>
+        </button>
+        <button id="mobile-dash-btn" class="mobile-action-btn mobile-dash">
+          <span>DASH</span>
+        </button>
+        <button id="mobile-ult-btn" class="mobile-action-btn mobile-ult">
+          <span>NOVA</span>
+          <small id="mobile-ult-pct">0%</small>
+        </button>
+      </div>
+    </div>
+
+    <!-- MAIN MENU OVERLAY -->
+    <div id="menu-screen" class="overlay-screen">
+      <div class="menu-container">
+        <div class="logo-block">
+          <div class="logo-eyebrow">DIGITAL ARENA SURVIVAL</div>
+          <h1 class="game-title" data-text="VOIDRUN">VOIDRUN</h1>
+          <div class="game-subtitle">NEON SURVIVAL</div>
+        </div>
+
+        <div class="stats-ribbon">
+          <div class="stat-chip">
+            <span class="stat-label">HIGH SCORE</span>
+            <span id="menu-best-score" class="stat-val">0</span>
+          </div>
+          <div class="stat-chip">
+            <span class="stat-label">BEST WAVE</span>
+            <span id="menu-best-wave" class="stat-val">1</span>
+          </div>
+          <div class="stat-chip">
+            <span class="stat-label">TOTAL KILLS</span>
+            <span id="menu-total-kills" class="stat-val">0</span>
+          </div>
+        </div>
+
+        <div class="menu-actions">
+          <button id="btn-play" class="btn-primary pulse-glow">
+            <span>ENTER THE VOID</span>
+          </button>
+          <div class="menu-secondary-row">
+            <button id="btn-armory" class="btn-secondary">UNLOCKS &amp; CORES</button>
+            <button id="btn-how-to" class="btn-secondary">CONTROLS</button>
+            <button id="btn-menu-mute" class="btn-secondary">AUDIO: ON</button>
+          </div>
+        </div>
+
+        <div class="controls-hint">
+          <span><strong>WASD / ARROWS</strong> Move</span>
+          <span><strong>F</strong> Auto / Cursor Aim</span>
+          <span><strong>SHIFT / RMB</strong> Dash</span>
+          <span><strong>Q</strong> EMP Pulse</span>
+          <span><strong>SPACE</strong> Supernova</span>
+          <span><strong>1-3</strong> Pick Upgrade</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ARMORY / UNLOCKS MODAL -->
+    <div id="armory-screen" class="overlay-screen hidden">
+      <div class="modal-panel armory-panel">
+        <div class="modal-header">
+          <div>
+            <h2>VOID CORES &amp; UNLOCKS</h2>
+            <p class="modal-sub">Reach milestones in the Void to unlock permanent core variants.</p>
+          </div>
+          <button id="btn-close-armory" class="close-btn" aria-label="Close">✕</button>
+        </div>
+        <div id="cores-grid" class="cores-grid"></div>
+      </div>
+    </div>
+
+    <!-- CONTROLS / HOW TO PLAY MODAL -->
+    <div id="howto-screen" class="overlay-screen hidden">
+      <div class="modal-panel howto-panel">
+        <div class="modal-header">
+          <h2>TACTICAL BRIEFING</h2>
+          <button id="btn-close-howto" class="close-btn" aria-label="Close">✕</button>
+        </div>
+        <div class="howto-grid">
+          <div class="howto-card">
+            <h3>MOVEMENT &amp; AIMING</h3>
+            <p>Use <strong>WASD</strong> or <strong>Arrow Keys</strong> to move. Press <strong>F</strong> (or click the HUD pill) to toggle between <strong>Auto-Aim</strong> and <strong>Cursor Aim</strong>, or hold Left-Click anytime to aim manually.</p>
+          </div>
+          <div class="howto-card">
+            <h3>TACTICAL ABILITIES</h3>
+            <p>Press <strong>Shift / Right-Click</strong> to <strong>Phase Dash</strong> (i-frames), <strong>Q</strong> for an <strong>EMP Pulse</strong> that stuns &amp; knocks back hostiles, and <strong>Space</strong> at 100% for <strong>Void Supernova</strong>.</p>
+          </div>
+          <div class="howto-card">
+            <h3>FEVER &amp; VOID BOMBS</h3>
+            <p>Chain kills to trigger <strong>FEVER MODE (x4+ Combo)</strong> for +15% speed &amp; fire rate. Shoot glowing <strong>Void Bombs</strong> in the arena to detonate massive chain explosions!</p>
+          </div>
+          <div class="howto-card">
+            <h3>QUICK HOTKEYS</h3>
+            <p>During Level-Up, press <strong>1</strong>, <strong>2</strong>, or <strong>3</strong> to install an upgrade instantly. Press <strong>M</strong> to mute audio, <strong>Esc</strong> to pause, and <strong>R</strong> to quick-restart.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LEVEL UP MODAL -->
+    <div id="levelup-screen" class="overlay-screen hidden">
+      <div class="levelup-container">
+        <div class="levelup-header">
+          <span class="levelup-badge">SYSTEM UPGRADE</span>
+          <h2>CHOOSE AN ENHANCEMENT</h2>
+          <p>Select 1 module to install into your Void Core</p>
+        </div>
+        <div id="upgrade-cards" class="upgrade-cards"></div>
+      </div>
+    </div>
+
+    <!-- PAUSE MODAL -->
+    <div id="pause-screen" class="overlay-screen hidden">
+      <div class="modal-panel pause-panel">
+        <h2>SIMULATION PAUSED</h2>
+        <div class="pause-stats" id="pause-stats"></div>
+        <div class="pause-actions">
+          <button id="btn-resume" class="btn-primary">RESUME</button>
+          <button id="btn-restart-pause" class="btn-secondary">RESTART RUN</button>
+          <button id="btn-quit-menu" class="btn-danger">EXIT TO MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER MODAL -->
+    <div id="gameover-screen" class="overlay-screen hidden">
+      <div class="modal-panel gameover-panel">
+        <div class="gameover-tag">CONNECTION TERMINATED</div>
+        <h2>CORE SHATTERED</h2>
+        <div id="new-record-badge" class="new-record-badge hidden">★ NEW HIGH SCORE ★</div>
+        <div class="gameover-grid">
+          <div class="go-stat">
+            <span>FINAL SCORE</span>
+            <strong id="go-score">0</strong>
+          </div>
+          <div class="go-stat">
+            <span>WAVE REACHED</span>
+            <strong id="go-wave">1</strong>
+          </div>
+          <div class="go-stat">
+            <span>TIME SURVIVED</span>
+            <strong id="go-time">00:00</strong>
+          </div>
+          <div class="go-stat">
+            <span>HOSTILES DEFEATED</span>
+            <strong id="go-kills">0</strong>
+          </div>
+        </div>
+        <div id="go-unlocks" class="go-unlocks hidden"></div>
+        <div class="pause-actions">
+          <button id="btn-play-again" class="btn-primary pulse-glow">RUN AGAIN</button>
+          <button id="btn-go-menu" class="btn-secondary">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="js/constants.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/entities.js"></script>
+  <script defer src="js/game.js"></script>
+</body>
+</html>
